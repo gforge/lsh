@@ -31,12 +31,23 @@ export function ParticipantCaseCard({
         <Typography variant="body2">
           {caseItem.name || `Fall ${caseItem.caseNumber}`}
         </Typography>
-        <Stack direction="row" spacing={2} mt={0.5}>
-          <Typography variant="caption" sx={{ color: "#a9d8a5", display: "block" }}>
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={{ xs: 0.25, sm: 2 }}
+          mt={0.5}
+        >
+          <Typography
+            variant="caption"
+            sx={{ color: "#a9d8a5", display: "block" }}
+          >
             Preop bilder: {caseItem.preopAvailable ? "Finns" : "Finns ej"}
           </Typography>
-          <Typography variant="caption" sx={{ color: "#a9d8a5", display: "block" }}>
-            Postop/perop bilder: {caseItem.postopAvailable ? "Finns" : "Finns ej"}
+          <Typography
+            variant="caption"
+            sx={{ color: "#a9d8a5", display: "block" }}
+          >
+            Postop/perop bilder:{" "}
+            {caseItem.postopAvailable ? "Finns" : "Finns ej"}
           </Typography>
         </Stack>
         <Stack spacing={2} mt={1}>
@@ -67,7 +78,24 @@ export function ParticipantCaseCard({
               display="flex"
               justifyContent="space-between"
               alignItems="center"
-              mt={0.5}
+              mt={0.75}
+            >
+              <Typography variant="caption" sx={{ color: "#aac8a4" }}>
+                0
+              </Typography>
+              <Typography variant="caption" sx={{ color: "#aac8a4" }}>
+                50
+              </Typography>
+              <Typography variant="caption" sx={{ color: "#aac8a4" }}>
+                100
+              </Typography>
+            </Box>
+            <Box
+              display="flex"
+              justifyContent="space-between"
+              alignItems="center"
+              mt={0.25}
+              mb={0.75}
             >
               <Typography variant="caption" sx={{ color: "#aac8a4" }}>
                 Haveri
@@ -123,7 +151,24 @@ export function ParticipantCaseCard({
               display="flex"
               justifyContent="space-between"
               alignItems="center"
-              mt={0.5}
+              mt={0.75}
+            >
+              <Typography variant="caption" sx={{ color: "#aac8a4" }}>
+                0
+              </Typography>
+              <Typography variant="caption" sx={{ color: "#aac8a4" }}>
+                50
+              </Typography>
+              <Typography variant="caption" sx={{ color: "#aac8a4" }}>
+                100
+              </Typography>
+            </Box>
+            <Box
+              display="flex"
+              justifyContent="space-between"
+              alignItems="center"
+              mt={0.25}
+              mb={0.75}
             >
               <Typography variant="caption" sx={{ color: "#aac8a4" }}>
                 Haveri

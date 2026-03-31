@@ -159,7 +159,7 @@ const stripOutcomes = (cases: CaseModel[]) =>
   }));
 
 const computeScore = (guess: number, actual: number) => {
-  const simple = Math.abs(guess - actual);
+  const simple = Math.abs(guess - actual * 100);
   const p = guess / 100;
   const y = actual;
   const brier = Math.pow(p - y, 2);
@@ -300,10 +300,50 @@ function App() {
           ? 1
           : 0
         : 0;
-      const postopDone = typeof e.postopGuess === "number" ? 1 : 0;
+      const postopDone = c.postopAvailable
+        ? typeof e.postopGuess === "number"
+          ? 1
+          : 0
+        : 0;
       return acc + preopDone + postopDone;
     }, 0);
   }, [payload, participant.entries]);
+
+  const totalScore = useMemo(() => {
+    if (!payload || !outcomes) return null;
+
+    let simpleSum = 0;
+    let brierSum = 0;
+    let count = 0;
+
+    payload.cases.forEach((c) => {
+      const entry = participant.entries[c.id] ?? {};
+      const current = outcomes[c.id];
+      if (!current) return;
+      const actual = current.outcome ? 1 : 0;
+
+      if (c.preopAvailable && typeof entry.preopGuess === "number") {
+        const s = computeScore(entry.preopGuess, actual);
+        simpleSum += s.simple;
+        brierSum += s.brier;
+        count += 1;
+      }
+
+      if (c.postopAvailable && typeof entry.postopGuess === "number") {
+        const s = computeScore(entry.postopGuess, actual);
+        simpleSum += s.simple;
+        brierSum += s.brier;
+        count += 1;
+      }
+    });
+
+    if (!count) return null;
+    return {
+      count,
+      simple: simpleSum / count,
+      brier: brierSum / count,
+    };
+  }, [payload, outcomes, participant.entries]);
 
   const generatePayload = async () => {
     const visibleCases = stripOutcomes(cases);
@@ -373,6 +413,19 @@ function App() {
     }
   };
 
+  const resetParticipantProgress = () => {
+    const hash = window.location.hash.slice(1);
+    if (hash) {
+      window.localStorage.removeItem(`${STORAGE_KEY}-${hash}`);
+    }
+    window.localStorage.removeItem("lsh-has-started");
+    setParticipant({ entries: {} });
+    setUnlockCode("");
+    setUnlockError("");
+    setOutcomes(null);
+    setHasStarted(false);
+  };
+
   const renderParticipant = () => {
     if (!payload) {
       return (
@@ -386,38 +439,125 @@ function App() {
     }
 
     return (
-      <Stack spacing={2}>
-        <Card>
-          <CardContent>
-            <Typography variant="h5">Deltagare</Typography>
-            {payload.title && (
-              <Typography variant="subtitle1" sx={{ color: "#c4f2b0", mt: 1 }}>
-                {payload.title}
-              </Typography>
-            )}
-          </CardContent>
-        </Card>
+      <Box>
+        <Stack spacing={2} sx={{ pb: 13 }}>
+          <Card>
+            <CardContent>
+              <Stack direction="row" justifyContent="space-between" gap={1}>
+                <Typography variant="h5">Deltagare</Typography>
+                <Button
+                  variant="outlined"
+                  color="inherit"
+                  size="small"
+                  onClick={resetParticipantProgress}
+                >
+                  Återställ
+                </Button>
+              </Stack>
+              {payload.title && (
+                <Typography
+                  variant="subtitle1"
+                  sx={{ color: "#c4f2b0", mt: 1 }}
+                >
+                  {payload.title}
+                </Typography>
+              )}
+            </CardContent>
+          </Card>
 
-        {payload.cases.map((c) => {
-          const entry = participant.entries[c.id] ?? {};
-          return (
-            <ParticipantCaseCard
-              key={c.id}
-              caseItem={c}
-              entry={entry}
-              readOnly={isUnlocked}
-              onChange={(newEntry) =>
-                setParticipant((p) => ({
-                  ...p,
-                  entries: {
-                    ...p.entries,
-                    [c.id]: newEntry,
-                  },
-                }))
-              }
-            />
-          );
-        })}
+          {payload.cases.map((c) => {
+            const entry = participant.entries[c.id] ?? {};
+            return (
+              <ParticipantCaseCard
+                key={c.id}
+                caseItem={c}
+                entry={entry}
+                readOnly={isUnlocked}
+                onChange={(newEntry) =>
+                  setParticipant((p) => ({
+                    ...p,
+                    entries: {
+                      ...p.entries,
+                      [c.id]: newEntry,
+                    },
+                  }))
+                }
+              />
+            );
+          })}
+
+          <Card>
+            <CardContent>
+              <Typography variant="h6">Upplåsning</Typography>
+              <TextField
+                fullWidth
+                label="Låskod"
+                value={unlockCode}
+                onChange={(e) => setUnlockCode(e.target.value)}
+                type="password"
+              />
+              <Button
+                fullWidth
+                variant="contained"
+                sx={{ mt: 1 }}
+                onClick={handleUnlock}
+              >
+                Lås upp
+              </Button>
+              {unlockError && (
+                <Alert severity="error" sx={{ mt: 1 }}>
+                  {unlockError}
+                </Alert>
+              )}
+            </CardContent>
+          </Card>
+
+          {outcomes && (
+            <Card>
+              <CardContent>
+                <Typography variant="h6">Resultat</Typography>
+                {totalScore && (
+                  <Typography sx={{ mt: 1 }}>
+                    Alla gissningar ({totalScore.count}): Enkel{" "}
+                    {totalScore.simple.toFixed(1)} • Brier{" "}
+                    {totalScore.brier.toFixed(3)}
+                  </Typography>
+                )}
+                {payload.cases.map((c) => {
+                  const entry = participant.entries[c.id] ?? {};
+                  const current = outcomes[c.id];
+                  if (!current) return null;
+
+                  return (
+                    <Box
+                      key={c.id}
+                      mt={2}
+                      p={1}
+                      borderRadius={2}
+                      bgcolor="#122f1f"
+                    >
+                      <Typography variant="subtitle1">
+                        Fall {c.caseNumber}:{" "}
+                        {current.outcome ? "Success" : "Fail"}
+                      </Typography>
+                      {!!c.name && c.name !== `Fall ${c.caseNumber}` && (
+                        <Typography>{c.name}</Typography>
+                      )}
+                      <Box mt={1} p={1} borderRadius={2} bgcolor="#0e2417">
+                        <Typography>
+                          Preop gissning: {entry.preopGuess ?? "-"}%
+                        </Typography>
+                        <Typography sx={{ mt: 1 }}>
+                          Postop/perop gissning: {entry.postopGuess ?? "-"}%
+                        </Typography>
+                      </Box>
+                    </Box>
+                  );
+                })}
+              </CardContent>
+            </Card>
+          )}
+        </Stack>
 
         <Card
           sx={{
@@ -426,6 +566,7 @@ function App() {
             left: 0,
             right: 0,
             borderRadius: 0,
+            zIndex: 1200,
           }}
         >
           <CardContent>
@@ -450,97 +591,7 @@ function App() {
             />
           </CardContent>
         </Card>
-
-        <Box height={80} />
-
-        <Card>
-          <CardContent>
-            <Typography variant="h6">Upplåsning</Typography>
-            <TextField
-              fullWidth
-              label="Låskod"
-              value={unlockCode}
-              onChange={(e) => setUnlockCode(e.target.value)}
-              type="password"
-            />
-            <Button
-              fullWidth
-              variant="contained"
-              sx={{ mt: 1 }}
-              onClick={handleUnlock}
-            >
-              Lås upp
-            </Button>
-            {unlockError && (
-              <Alert severity="error" sx={{ mt: 1 }}>
-                {unlockError}
-              </Alert>
-            )}
-          </CardContent>
-        </Card>
-
-        {outcomes && (
-          <Card>
-            <CardContent>
-              <Typography variant="h6">Resultat</Typography>
-              {payload.cases.map((c) => {
-                const entry = participant.entries[c.id] ?? {};
-                const current = outcomes[c.id];
-                if (!current) return null;
-                const preopScore =
-                  typeof entry.preopGuess === "number"
-                    ? computeScore(entry.preopGuess, current.outcome ? 1 : 0)
-                    : null;
-                const postopScore =
-                  typeof entry.postopGuess === "number"
-                    ? computeScore(entry.postopGuess, current.outcome ? 1 : 0)
-                    : null;
-
-                return (
-                  <Box
-                    key={c.id}
-                    mt={2}
-                    p={1}
-                    borderRadius={2}
-                    bgcolor="#122f1f"
-                  >
-                    <Typography variant="subtitle1">
-                      Fall {c.caseNumber}
-                    </Typography>
-                    <Typography>{c.name || `Fall ${c.caseNumber}`}</Typography>
-                    <Typography>
-                      Preop bilder: {c.preopAvailable ? "Finns" : "Finns ej"}
-                    </Typography>
-                    <Box mt={1} p={1} borderRadius={2} bgcolor="#0e2417">
-                      <Typography>
-                        Utfall: {current.outcome ? "Success" : "Fail"}
-                      </Typography>
-                      <Typography>
-                        Preop gissning: {entry.preopGuess ?? "-"}%
-                      </Typography>
-                      {preopScore && (
-                        <Typography color={preopScore.status}>
-                          Enkel: {preopScore.simple.toFixed(1)} • Brier:{" "}
-                          {preopScore.brier.toFixed(3)}
-                        </Typography>
-                      )}
-                      <Typography sx={{ mt: 1 }}>
-                        Postop/perop gissning: {entry.postopGuess ?? "-"}%
-                      </Typography>
-                      {postopScore && (
-                        <Typography color={postopScore.status}>
-                          Enkel: {postopScore.simple.toFixed(1)} • Brier:{" "}
-                          {postopScore.brier.toFixed(3)}
-                        </Typography>
-                      )}
-                    </Box>
-                  </Box>
-                );
-              })}
-            </CardContent>
-          </Card>
-        )}
-      </Stack>
+      </Box>
     );
   };
 

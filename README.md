@@ -1,135 +1,73 @@
-# LSH Predictor
+# LSH Prediction Game
 
-**LSH Predictor** är en mobilförst webapplikation för live klinisk prediktionslek. Designad för snabba, enkla deltagarinteraktioner vid presentationer eller workshoppar med kliniska fall.
+Mobilanpassad webbapp för ett prediktionsspel kring kliniska fall. Admin skapar en session, deltagare gör sannolikhetsgissningar (0-100%), och utfall låses upp med kod.
 
-- Plattform: React + TypeScript + Vite
-- UI-bibliotek: MUI
-- Kryptografi: Web Crypto API (AES-GCM + PBKDF2)
-- URL-delning: krypterat payload i hash (`#/...`) med `lz-string`-kompression
-- Deployment: GitHub Pages (repo-baserad `base: '/lsh/'`)
+## Länkar
 
----
+- Skarp app (GitHub Pages): https://gforge.github.io/lsh/
+- GitHub-repo: https://github.com/gforge/lsh
 
-## 🧩 Användningsområde
+## Teknik
 
-1. Admin skapar session och fall:
-   - fallnummer + automatisk `Fall 1`, `Fall 2`...
-   - preop-bilder: Ja/Nej
-   - utfallet (success/fail) lagras i krypterad payload
-2. Admin genererar deltagar-länk eller QR-kod
-3. Deltagare öppnar länk på mobil:
-   - introduktionsskärm med startknapp
-   - anger namn
-   - fyller i gissningar med sliders (`0–100`, utgångspunkt 50)
-   - gissningar sparas i `localStorage`
-4. Låser upp resultat med kod
-   - visas fallresultat per case
-   - färgindikatorer + poäng (simple + Brier)
+- React + TypeScript + Vite
+- MUI (Material UI)
+- Kryptering i webbläsaren med Web Crypto API (PBKDF2 + AES-GCM)
+- URL-payload i hash med `lz-string`-komprimering
 
----
+## Flöde
 
-## 📦 Funktioner
+1. Adminläge (`?admin` i URL) används för att:
 
-### Admin-läge
+- sätta sessionstitel och låskod
+- lägga till/ta bort fall
+- ange om preop respektive perop/postop-bilder finns
+- ange utfall (`Success`/`Fail`)
+- generera deltagarlänk + QR-kod
+- importera/exportera case-JSON
 
-- Case-hantering (lägg till / ta bort)
-- Preop-bilder: Ja / Nej
-- Outcome: success / fail (grön/röd toggle)
-- Sessionstitel (valfri) för att skilja körningar
-- Generera länk: `https://<host>/lsh/#<payload>`
-- QR-kod generering
-- Import/Export JSON (klar/komplett)
-- Lokal autosparning (`localStorage`) av admin-data
+2. Deltagarläge (`#<payload>` i URL) används för att:
 
-### Deltagarläge
+- fylla i preop/postop-gissningar per fall
+- se progress (`x/y ifyllda`)
+- låsa upp resultat med låskod
+- se enkel score + Brier score per gissning
 
-- Mobil-first layout med `Container maxWidth='sm'`
-- Startskärm med introbild och `Starta`-knapp
-- Preop + postop gissningskort:
-  - `Preop bilder (gissning)` scaler 0–100
-  - `Postop/perop bilder (gissning)` scaler 0–100
-  - utgångspunkt 50%
-  - text + icon-status (grön / gul / röd)
-- Progressindikator i sticky bar: `x/y` fyllda
-- Automatisk lokal lagring (så att refresh återställer svar)
-- Unlock med passphrase
-- Resultat (per case): guess, outcome, simple score, Brier score
+## Lagring
 
-### Kryptografi
+- Admininställningar sparas i `localStorage` under `lsh-admin-state`.
+- Deltagarsvar sparas per payload-hash under `lsh-participant-state-<hash>`.
+- Startskärmen sparas i `localStorage` under `lsh-has-started`.
 
-- Admin passphrase -> PBKDF2 -> AES-GCM nyckel
-- Data lagras som:
-  - synligt: case-lista inkl preop-flagga
-  - krypterat: outcome-fakta
-- URL-komprimering med `lz-string` (smal URL)
-- Backward-compatible fallback för äldre `atob` format
+## Säkerhet
 
----
+- Endast utfall krypteras i payloaden.
+- Nyckel härleds från låskod med PBKDF2 (`SHA-256`, 200000 iterationer).
+- Kryptering/dekryptering sker lokalt i webbläsaren.
 
-## 🚀 Starta lokalt
-
-1. installera
+## Kom igång
 
 ```bash
 npm install
-```
-
-2. kör dev-server
-
-```bash
 npm run dev
 ```
 
-3. öppna i webbläsare
+Öppna sedan lokal URL från Vite (normalt `http://localhost:5173/lsh/`).
 
-- `http://localhost:5173/` (eller port som Vite skriver ut)
-
----
-
-## 🛠️ Bygg och deploy
+## Bygg och deploy
 
 ```bash
 npm run build
+npm run lint
 npm run deploy
 ```
 
-`package.json` innehåller:
+`vite.config.ts` använder `base: '/lsh/'` för GitHub Pages.
 
-- `predeploy: "npm run build"`
-- `deploy: "gh-pages -d dist"`
+## Projektstruktur
 
-Se till att `vite.config.ts` har
-
-```ts
-export default defineConfig({
-  base: "/lsh/",
-  plugins: [react()],
-});
-```
-
----
-
-## 🧪 Test
-
-- `npm run build` ska passera
-- `npm run lint` om du lägger till lint-konfiguration
-- Verifiera i browser:
-  - admin-läge skapar länkar
-  - deltagarläge med unlock + resultat
-
----
-
-## 🧾 Filstruktur
-
-- `src/App.tsx` - applikationsstatemachine + flow
-- `src/components/` - komponenter, t.ex. `AdminCaseCard`, `ParticipantCaseCard`, `IntroCard`
-- `src/types.ts` - gemensamma typer
-- `public/` - `intro_image.png`, favicon etc.
-
----
-
-## ✅ Noteringar
-
-- Appen är designad för mobil: stora targets, vertikal layout, strömlinjeformat UI.
-- Inga stora bilder i fallinnehåll (presenteras i PPT/externt).
-- Ingen server back-end krävs; fullt i-browser med kryptering och lokal lagring.
+- `src/App.tsx` - huvudflöde för admin/deltagare, kryptering, payload och rendering
+- `src/components/AdminCaseCard.tsx` - redigering av case i adminläge
+- `src/components/ParticipantCaseCard.tsx` - gissnings-UI i deltagarläge
+- `src/components/IntroCard.tsx` - intro/startkort
+- `src/components/Inputs.tsx` - slider + statusikon
+- `src/types.ts` - delade typer
