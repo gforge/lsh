@@ -1,0 +1,10 @@
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; padding: 0; min-height: 100%; }
+body {
+  font-family: Inter, Roboto, Helvetica, Arial, sans-serif;
+  background: radial-gradient(circle at top, #23482e 0%, #0f2f1f 60%, #061b11 100%);
+  color: #e6ffe9;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+a { color: inherit; }
